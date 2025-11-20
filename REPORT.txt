@@ -1,0 +1,46 @@
+Simple Task/Goal Tracker (IndexedDB)
+====================================
+
+Project overview
+----------------
+This is a small browser-based task/goal tracker that stores data locally using
+IndexedDB. The user interface and logic are contained in `test.html`.
+
+Files added
+-----------
+- `test.html` : The main single-file app (UI + JS + styling).
+- `run.py`    : Simple Python script to serve the project and open the app in the browser.
+
+How it works
+------------
+- The app uses IndexedDB (via the `indexedDB` browser API) to create a
+  database named `TaskTrackerDB` with an object store `tasks`.
+- Tasks are saved with numeric IDs (using `Date.now()`), a text field,
+  a `completed` boolean, and a `timestamp`.
+- The UI is built with Tailwind CSS (via CDN) and plain DOM manipulation.
+
+Run instructions
+----------------
+1. From the project root (where `run.py` and `test.html` are located), run:
+
+   python3 run.py
+
+   Optionally change the port:
+
+   python3 run.py --port 9000
+
+2. The script will start a local HTTP server and open `test.html` in your
+   default browser. If you set the environment variable `BROWSER`, the
+   script will try to use that command to open the URL (useful in some
+   devcontainer setups).
+
+Notes
+-----
+- This app requires a modern browser that supports IndexedDB.
+- The server is intentionally minimal and intended for development/demo use.
+
+If you'd like, I can also:
+- Add a small `Makefile` or shell wrapper for convenience.
+- Add tiny automated tests for the static file presence.
+
+Created: November 20, 2025

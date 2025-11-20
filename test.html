@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!doctype html>
+    <html lang="en">
+        <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width,initial-scale=1" />
+            <title>Simple Task / Goal Tracker</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+            <style>
+                .completed { text-decoration: line-through; color: #9ca3af; }
+                #taskList { max-height: 60vh; overflow-y: auto; }
+            </style>
+        </head>
+        <body class="bg-gray-50 min-h-screen flex items-center justify-center p-6">
+            <div class="w-full max-w-2xl bg-white rounded-xl shadow-lg p-8">
+                <header class="text-center mb-6">
+                    <h1 class="text-3xl font-bold">Simple Task / Goal Tracker</h1>
+                    <p class="text-sm text-gray-500">Server-backed CRUD demo (Python / Flask)</p>
+                </header>
+
+                <form id="taskForm" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <input id="taskName" class="border rounded p-2" placeholder="Task name" required />
+                        <input id="taskDescription" class="border rounded p-2" placeholder="Task description (optional)" />
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <div class="text-sm text-gray-500">Add a new task with name and optional description</div>
+                        <div>
+                            <button class="px-4 py-2 bg-blue-600 text-white rounded" type="submit">Add Task</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="taskList" class="mt-6 space-y-3">
+                    <div id="emptyState" class="text-center py-6 text-gray-500 italic">No tasks yet. Add one above.</div>
+                </div>
+
+                <footer class="mt-6 text-xs text-gray-400 text-center">Server stores tasks in `tasks.json` via Flask API.</footer>
+            </div>
+
+            <script>
+                const taskForm = document.getElementById('taskForm');
+                const nameInput = document.getElementById('taskName');
+                const descInput = document.getElementById('taskDescription');
+                const taskList = document.getElementById('taskList');
+                const emptyState = document.getElementById('emptyState');
+
+                const api = {
+                    async fetchTasks() {
+                        const res = await fetch('/api/tasks');
+                        return res.ok ? res.json() : [];
+                    },
+                    async createTask(payload) {
+                        const res = await fetch('/api/tasks', {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+                        return res.json();
+                    },
+                    async updateTask(id, payload) {
+                        const res = await fetch(`/api/tasks/${id}`, {method: 'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+                        return res.json();
+                    },
+                    async deleteTask(id) {
+                        const res = await fetch(`/api/tasks/${id}`, {method:'DELETE'});
+                        return res.json();
+                    }
+                };
+
+                function createTaskElement(task) {
+                    const el = document.createElement('div');
+                    el.className = 'p-4 border rounded flex items-start justify-between task-card';
+
+                    const left = document.createElement('div');
+                    left.className = 'flex-1';
+
+                    const title = document.createElement('div');
+                    title.className = 'font-semibold';
+                    if (task.completed) title.classList.add('completed');
+                    title.textContent = task.name;
+
+                    const desc = document.createElement('div');
+                    desc.className = 'text-sm text-gray-600';
+                    desc.textContent = task.description || '';
+
+                    left.appendChild(title);
+                    left.appendChild(desc);
+
+                        const actions = document.createElement('div');
+                        actions.className = 'flex items-center gap-2 ml-4';
+
+                        const toggle = document.createElement('button');
+                        toggle.className = 'px-3 py-1 bg-green-500 text-white rounded text-sm';
+                        toggle.textContent = task.completed ? 'Undo' : 'Done';
+                        toggle.onclick = async () => {
+                            await api.updateTask(task.id, {completed: !task.completed});
+                            renderTasks();
+                        };
+
+                        const edit = document.createElement('button');
+                        edit.className = 'px-3 py-1 bg-yellow-400 text-white rounded text-sm';
+                        edit.textContent = 'Edit';
+                        edit.onclick = () => enterEditMode();
+
+                        const del = document.createElement('button');
+                        del.className = 'px-3 py-1 bg-red-500 text-white rounded text-sm';
+                        del.textContent = 'Delete';
+                        del.onclick = async () => {
+                            if (!confirm('Delete this task?')) return;
+                            await api.deleteTask(task.id);
+                            renderTasks();
+                        };
+
+                        actions.appendChild(toggle);
+                        actions.appendChild(edit);
+                        actions.appendChild(del);
+
+                        el.appendChild(left);
+                        el.appendChild(actions);
+
+                        // Edit mode: replace left + actions with editable fields
+                        function enterEditMode() {
+                            // Build edit UI
+                            const nameInp = document.createElement('input');
+                            nameInp.className = 'border rounded p-2 w-full font-semibold';
+                            nameInp.value = task.name;
+
+                            const descInp = document.createElement('input');
+                            descInp.className = 'border rounded p-2 w-full text-sm text-gray-700 mt-2';
+                            descInp.value = task.description || '';
+
+                            const saveBtn = document.createElement('button');
+                            saveBtn.className = 'px-3 py-1 bg-blue-600 text-white rounded text-sm';
+                            saveBtn.textContent = 'Save';
+                            saveBtn.onclick = async () => {
+                                const newName = nameInp.value.trim();
+                                const newDesc = descInp.value.trim();
+                                if (!newName) { alert('Task name required'); return; }
+                                await api.updateTask(task.id, {name: newName, description: newDesc});
+                                renderTasks();
+                            };
+
+                            const cancelBtn = document.createElement('button');
+                            cancelBtn.className = 'px-3 py-1 bg-gray-300 text-black rounded text-sm';
+                            cancelBtn.textContent = 'Cancel';
+                            cancelBtn.onclick = () => { renderTasks(); };
+
+                            // Clear current left/actions area and attach edit controls
+                            left.innerHTML = '';
+                            left.appendChild(nameInp);
+                            left.appendChild(descInp);
+
+                            actions.innerHTML = '';
+                            actions.appendChild(saveBtn);
+                            actions.appendChild(cancelBtn);
+                        }
+
+                        return el;
+                }
+
+                async function renderTasks() {
+                    const tasks = await api.fetchTasks();
+                    taskList.innerHTML = '';
+                    if (!tasks || tasks.length === 0) {
+                        taskList.appendChild(emptyState);
+                        return;
+                    }
+                    tasks.forEach(t => {
+                        const e = createTaskElement(t);
+                        taskList.appendChild(e);
+                    });
+                }
+
+                taskForm.addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    const name = nameInput.value.trim();
+                    const description = descInput.value.trim();
+                    if (!name) return alert('Task name required');
+                    await api.createTask({name, description});
+                    nameInput.value = '';
+                    descInput.value = '';
+                    renderTasks();
+                });
+
+                document.addEventListener('DOMContentLoaded', () => {
+                    renderTasks();
+                });
+            </script>
+        </body>
+    </html>
+           
+    </script>
+</body>
+</html>
